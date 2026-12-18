@@ -1,0 +1,5 @@
+# Secrets never belong in this repository.
+.env
+.env.*
+*.key
+supabase/.temp/

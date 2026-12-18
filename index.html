@@ -1,0 +1,916 @@
+<!DOCTYPE html>
+<html lang="sv">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Dela notan</title>
+<meta name="robots" content="noindex,nofollow">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Dela notan">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=Familjen+Grotesk:wght@400;500;600;700&display=swap">
+<style>
+:root{
+  /* Plan: a paper receipt lying on a desk; each couple marks lines with its own highlighter pen. One column, 520px max. */
+  --desk:#dde4e2; --panel:#f1f5f4; --ink:#14201e; --muted:#566664; --line:#bccac7;
+  --paper:#fbfaf4; --paper-ink:#1d1d1a; --paper-muted:#6b6a62; --paper-line:#dcd9cb;
+  --accent:#0e5a4b; --on-accent:#ffffff; --warn:#a6470a; --warn-bg:#fde9d4; --ok:#0e5a4b;
+  --c0:#ffe04a; --c1:#ff93c4; --c2:#74d4f4; --on-pen:#1d1d1a;
+  --display:"Familjen Grotesk","Avenir Next","Segoe UI",sans-serif;
+  --mono:"DM Mono",ui-monospace,"SF Mono",Menlo,Consolas,monospace;
+}
+@media (prefers-color-scheme:dark){
+  :root:not([data-theme="light"]){
+    color-scheme:dark;
+    --desk:#101716; --panel:#1a2423; --ink:#e7efed; --muted:#96a7a4; --line:#2c3a38;
+    --paper:#ece9dd; --paper-ink:#1d1d1a; --paper-muted:#66655d; --paper-line:#cfccbd;
+    --accent:#63d3b6; --on-accent:#05231d; --warn:#ffb46a; --warn-bg:#3a2714; --ok:#63d3b6;
+  }
+}
+:root[data-theme="dark"]{
+  color-scheme:dark;
+  --desk:#101716; --panel:#1a2423; --ink:#e7efed; --muted:#96a7a4; --line:#2c3a38;
+  --paper:#ece9dd; --paper-ink:#1d1d1a; --paper-muted:#66655d; --paper-line:#cfccbd;
+  --accent:#63d3b6; --on-accent:#05231d; --warn:#ffb46a; --warn-bg:#3a2714; --ok:#63d3b6;
+}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+
+*{box-sizing:border-box}
+html,body{margin:0}
+body{background:var(--desk);color:var(--ink);font-family:var(--display);font-size:16px;line-height:1.4;-webkit-text-size-adjust:100%}
+button,input,select{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+[hidden]{display:none!important}
+
+/* Header */
+.top{display:flex;align-items:center;gap:12px;padding:10px 16px;max-width:520px;margin:0 auto}
+.brand{font-weight:700;font-size:22px;letter-spacing:-.02em;margin-right:auto}
+.brand i{font-style:normal;background:linear-gradient(90deg,var(--c0) 0 34%,var(--c1) 34% 67%,var(--c2) 67%);color:var(--on-pen);padding:0 .22em;border-radius:3px 8px 4px 9px}
+.who{display:inline-flex;align-items:center;gap:8px;min-height:40px;padding:6px 12px;border:1px solid var(--line);border-radius:999px;background:var(--panel);font-weight:600;font-size:14px}
+.who .swap{font-weight:400;color:var(--muted);border-left:1px solid var(--line);padding-left:8px}
+.dot{width:14px;height:14px;border-radius:50%;flex:none;border:1px solid rgb(0 0 0/.25)}
+
+main{max-width:520px;margin:0 auto;padding:6px 16px 56px;display:flex;flex-direction:column;gap:18px}
+h2{font-size:26px;line-height:1.1;letter-spacing:-.02em;margin:0;text-wrap:balance}
+h3{font-size:13px;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);margin:0;font-weight:600}
+p{margin:0}
+.note{color:var(--muted);font-size:14px}
+.warnbox{background:var(--warn-bg);color:var(--warn);border-radius:10px;padding:10px 12px;font-size:14px;font-weight:500}
+
+/* Buttons */
+.btn{min-height:48px;padding:10px 18px;border-radius:12px;border:1px solid var(--line);background:var(--panel);font-weight:600}
+.btn.primary{background:var(--accent);color:var(--on-accent);border-color:transparent}
+.btn.quiet{background:transparent}
+.btn.danger{color:var(--warn)}
+.btn:disabled{opacity:.5;cursor:default}
+.btnrow{display:flex;flex-wrap:wrap;gap:10px}
+.btnrow .btn{flex:1 1 150px}
+.back{align-self:flex-start;background:none;border:0;padding:8px 4px;min-height:40px;font-weight:600;color:var(--accent)}
+
+/* Couple picker and pens */
+.pick{display:flex;flex-direction:column;gap:12px}
+.pick button{display:flex;align-items:center;justify-content:space-between;min-height:72px;padding:14px 18px;border:0;border-radius:6px 18px 8px 16px;font-size:22px;font-weight:700;color:var(--on-pen);text-align:left}
+.pick small{font-family:var(--mono);font-size:13px;font-weight:500}
+.pens{position:sticky;top:0;z-index:5;background:var(--desk);padding:8px 0;display:flex;flex-direction:column;gap:6px}
+.pens div{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.pen{min-height:46px;padding:6px 4px;border-radius:5px 14px 6px 12px;border:2px solid var(--pc);background:transparent;font-weight:600;font-size:14px;line-height:1.15;overflow-wrap:anywhere}
+.pen[aria-pressed="true"]{background:var(--pc);color:var(--on-pen)}
+
+/* Paper */
+.paperwrap{filter:drop-shadow(0 5px 12px rgb(0 0 0/.2))}
+.paper{background:var(--paper);color:var(--paper-ink);font-family:var(--mono);font-size:14px;padding:20px 12px 30px;
+  -webkit-mask:conic-gradient(from -45deg at bottom,#0000,#000 1deg 89deg,#0000 90deg) 50%/14px 100%;
+  mask:conic-gradient(from -45deg at bottom,#0000,#000 1deg 89deg,#0000 90deg) 50%/14px 100%}
+.paper header{text-align:center;padding:0 4px 12px;border-bottom:1px dashed var(--paper-muted)}
+.paper header b{display:block;font-family:var(--display);font-size:22px;font-weight:700;letter-spacing:-.01em;overflow-wrap:anywhere}
+.paper header span{color:var(--paper-muted);font-size:13px}
+.row{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px;align-items:center;border-bottom:1px dashed var(--paper-line)}
+.item{position:relative;isolation:isolate;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 12px;width:100%;min-height:50px;padding:11px 8px;border:0;background:none;text-align:left;border-radius:4px}
+.item .hl{position:absolute;inset:6px 0;z-index:-1;border-radius:3px 10px 4px 9px}
+.item .nm{overflow-wrap:anywhere}
+.item .pr,.sum td:last-child{font-variant-numeric:tabular-nums;white-space:nowrap;text-align:right}
+.item .meta{grid-column:1/-1;font-size:12px;color:var(--paper-muted)}
+.all{width:44px;min-height:40px;border:1px dashed var(--paper-muted);background:none;border-radius:6px;font-size:13px;color:var(--paper-ink)}
+.all[aria-pressed="true"]{border-style:solid;background:var(--paper-ink);color:var(--paper)}
+.sum{width:100%;border-collapse:collapse;margin-top:10px}
+.sum td{padding:3px 8px}
+.sum .tot td{font-weight:500;font-size:17px;padding-top:8px}
+.paper footer{margin-top:10px;padding:10px 8px 0;border-top:1px dashed var(--paper-muted);font-size:12px;color:var(--paper-muted)}
+
+/* Panels */
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:14px;display:flex;flex-direction:column;gap:10px}
+.owe{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:4px 10px;align-items:center}
+.owe .amt{text-align:right;font-family:var(--mono);font-variant-numeric:tabular-nums}
+.owe .amt b{display:block;font-size:18px;font-weight:500}
+.owe .amt small{color:var(--muted);font-size:12px}
+.owe .lbl small{display:block;color:var(--muted);font-size:13px}
+.tx{display:flex;align-items:baseline;justify-content:space-between;gap:12px;padding:8px 0;border-top:1px solid var(--line)}
+.tx:first-of-type{border-top:0}
+.tx b{font-family:var(--mono);font-weight:500;font-size:20px;white-space:nowrap;font-variant-numeric:tabular-nums}
+.nets{font-family:var(--mono);font-size:12px;color:var(--muted)}
+
+/* Receipt list */
+.list{display:flex;flex-direction:column;gap:14px}
+.card{display:block;width:100%;text-align:left;border:0;padding:0;background:none}
+.card .paper{padding:14px 14px 22px;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 12px}
+.card b{font-family:var(--display);font-size:18px;overflow-wrap:anywhere}
+.card .pr{font-size:16px;text-align:right;white-space:nowrap}
+.card .sub{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:6px 10px;align-items:center;font-size:12px;color:var(--paper-muted)}
+.pill{display:inline-flex;align-items:center;gap:5px;padding:2px 8px;border-radius:999px;border:1px solid var(--paper-muted);color:var(--paper-ink);font-size:12px}
+.pill.todo{background:#f7d9b9;border-color:#a6470a;color:#7a3306}
+.pill.done{background:var(--paper-ink);border-color:var(--paper-ink);color:var(--paper)}
+
+/* Edit form */
+.form{display:flex;flex-direction:column;gap:14px}
+.field{display:flex;flex-direction:column;gap:4px;font-size:14px;font-weight:600}
+.field input,.field select,.erow input{min-height:46px;padding:8px 10px;border:1px solid var(--line);border-radius:10px;background:var(--panel);font-weight:400;font-size:16px;min-width:0;width:100%}
+.field small{font-weight:400;color:var(--muted)}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.erows{display:flex;flex-direction:column;gap:8px}
+.erow{display:grid;grid-template-columns:minmax(0,1fr) 54px 84px 40px;gap:6px;align-items:center}
+.erow input{font-family:var(--mono);font-size:15px;padding:8px}
+.erow button{min-height:44px;border:0;background:none;font-size:20px;color:var(--muted)}
+.ehead{font-size:12px;color:var(--muted);font-weight:600}
+.photo img{max-width:100%;border-radius:8px;display:block;margin-top:10px}
+details summary{font-weight:600;color:var(--accent);min-height:40px;display:flex;align-items:center;cursor:pointer}
+
+/* Busy overlay and toast */
+.busy{position:fixed;inset:0;z-index:20;background:rgb(0 0 0/.55);display:flex;align-items:center;justify-content:center;padding:24px}
+.busy .panel{max-width:320px;width:100%;text-align:center;align-items:center}
+.spin{width:30px;height:30px;border-radius:50%;border:3px solid var(--line);border-top-color:var(--accent);animation:spin 1s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+.toast{position:fixed;left:16px;right:16px;bottom:16px;z-index:30;max-width:488px;margin:0 auto;background:var(--ink);color:var(--desk);padding:12px 14px;border-radius:12px;font-size:15px;font-weight:500}
+</style>
+</head>
+<body>
+<header class="top">
+  <div class="brand">Dela <i>notan</i></div>
+  <button class="who" id="who" type="button" hidden></button>
+</header>
+<main id="app"><p class="note">Öppnar…</p></main>
+<input type="file" id="scan-file" accept="image/*" hidden>
+<div class="busy" id="busy" hidden><div class="panel"><div class="spin"></div><p id="busy-text">Läser kvittot…</p><button class="btn quiet" id="busy-stop" type="button">Avbryt</button></div></div>
+<div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
+
+<script src="vendor/supabase.js"></script>
+<script src="config.js"></script>
+<script>
+/*LOGIC-START*/
+const COUPLES = [
+  { id: "c0", name: "Erik & Lisa", short: "E&L" },
+  { id: "c1", name: "Leo & Mathilda", short: "L&M" },
+  { id: "c2", name: "Björn & Kina", short: "B&K" },
+];
+const IDS = COUPLES.map(c => c.id);
+const EPS = 1e-9;
+
+// One line's claims. A share is one unit while units remain; once more shares than
+// units are claimed, the line is split in proportion to the shares.
+function claimInfo(r, it) {
+  const q = Math.max(1, Math.round(+it.q || 1));
+  const cl = (r.claims && r.claims[it.id]) || {};
+  const s = {}; let S = 0;
+  for (const c of IDS) { s[c] = Math.max(0, +cl[c] || 0); S += s[c]; }
+  const den = Math.max(q, S);
+  const fr = {};
+  for (const c of IDS) fr[c] = s[c] / den;
+  let left = Math.max(0, q - S) / q;
+  if (left < EPS) left = 0;
+  return { q, s, S, fr, left };
+}
+
+// Amounts in pence. The gap between the printed total and the lines (service charge,
+// discount) is spread in proportion to what each couple took.
+function splitReceipt(r) {
+  const share = {}; for (const c of IDS) share[c] = 0;
+  let itemsSum = 0, unclaimed = 0, openRows = 0;
+  for (const it of r.items || []) {
+    const p = +it.p || 0;
+    const ci = claimInfo(r, it);
+    itemsSum += p;
+    for (const c of IDS) share[c] += p * ci.fr[c];
+    unclaimed += p * ci.left;
+    if (ci.left > 0) openRows++;
+  }
+  const total = Number.isFinite(r.total) ? r.total : itemsSum;
+  if (itemsSum <= 0) return { itemsSum, total, adj: total - itemsSum, share, unclaimed: Math.max(0, total), openRows };
+  const f = total / itemsSum;
+  for (const c of IDS) share[c] *= f;
+  return { itemsSum, total, adj: total - itemsSum, share, unclaimed: unclaimed * f, openRows };
+}
+
+// Net position per couple in SEK over receipts that are not settled.
+function netBalance(list) {
+  const bal = {}; for (const c of IDS) bal[c] = 0;
+  let noRate = 0, open = 0, counted = 0;
+  for (const r of list) {
+    if (r.settled || r.demo) continue;
+    const s = splitReceipt(r);
+    if (s.openRows) open++;
+    if (!(r.rate > 0)) { noRate++; continue; }
+    counted++;
+    for (const c of IDS) {
+      if (c === r.payer) continue;
+      const sek = s.share[c] / 100 * r.rate;
+      bal[c] -= sek; bal[r.payer] += sek;
+    }
+  }
+  return { bal, noRate, open, counted };
+}
+
+// Fewest transfers that clear the balances, in whole kronor.
+function settle(bal) {
+  const debt = [], cred = [];
+  for (const c of IDS) { if (bal[c] < -0.5) debt.push([c, -bal[c]]); else if (bal[c] > 0.5) cred.push([c, bal[c]]); }
+  debt.sort((a, b) => b[1] - a[1]); cred.sort((a, b) => b[1] - a[1]);
+  const tx = []; let i = 0, j = 0;
+  while (i < debt.length && j < cred.length) {
+    const a = Math.min(debt[i][1], cred[j][1]);
+    if (Math.round(a) >= 1) tx.push({ from: debt[i][0], to: cred[j][0], sek: Math.round(a) });
+    debt[i][1] -= a; cred[j][1] -= a;
+    if (debt[i][1] < 0.5) i++;
+    if (cred[j][1] < 0.5) j++;
+  }
+  return tx;
+}
+
+function parseMoney(v) {
+  if (typeof v === "number") return Number.isFinite(v) ? Math.round(v * 100) : null;
+  const t = String(v == null ? "" : v).replace(/[£\s\u00a0]/g, "").replace(",", ".");
+  if (!t || !/^-?\d*\.?\d*$/.test(t) || !/\d/.test(t)) return null;
+  return Math.round(parseFloat(t) * 100);
+}
+/*LOGIC-END*/
+
+const $ = id => document.getElementById(id);
+const app = $("app");
+const coupleOf = id => COUPLES.find(c => c.id === id) || COUPLES[0];
+const penColor = id => `var(--${IDS.includes(id) ? id : "c0"})`;
+const fmtGBP = p => (p < 0 ? "−" : "") + "£" + (Math.abs(p) / 100).toLocaleString("sv-SE", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+const fmtSEK = x => (Math.round(x) || 0).toLocaleString("sv-SE") + " kr";
+const fmtRate = x => x.toLocaleString("sv-SE", { minimumFractionDigits: 2, maximumFractionDigits: 4 });
+const moneyStr = p => (p / 100).toFixed(2).replace(".", ",");
+const pad = n => String(n).padStart(2, "0");
+function todayISO(off) { const d = new Date(); if (off) d.setDate(d.getDate() + off); return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`; }
+const isDate = s => typeof s === "string" && /^\d{4}-\d{2}-\d{2}$/.test(s) && !isNaN(new Date(s + "T12:00:00"));
+const fmtDate = s => isDate(s) ? new Date(s + "T12:00:00").toLocaleDateString("sv-SE", { day: "numeric", month: "long", year: "numeric" }) : "Okänt datum";
+const newId = p => p + Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
+
+function h(tag, attrs, ...kids) {
+  const el = document.createElement(tag);
+  for (const k in attrs || {}) {
+    const v = attrs[k];
+    if (v == null || v === false) continue;
+    if (k === "class") el.className = v;
+    else if (k === "style") el.style.cssText = v;
+    else if (k.startsWith("on")) el.addEventListener(k.slice(2), v);
+    else if (k in el) el[k] = v;
+    else el.setAttribute(k, v === true ? "" : v);
+  }
+  for (const kid of kids.flat(3)) {
+    if (kid == null || kid === false) continue;
+    el.append(kid.nodeType ? kid : document.createTextNode(String(kid)));
+  }
+  return el;
+}
+
+/* ---------- state ---------- */
+let state = { couple: null, view: "home", rid: null, draft: null };
+// mode: boot | setup (config.js not filled in) | loading | login | denied | db
+const store = { mode: "boot", confirmed: false, slow: false, receipts: {}, demoGone: false };
+const CFG = window.NOTAN_CONFIG || {};
+const BUCKET = "kvitton";
+let sb = null, channel = null;
+const pending = {}, chains = {};
+let dirty = false, armed = null, rateNote = "";
+
+function lsGet(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }
+function lsSet(k, v) { try { localStorage.setItem(k, v); } catch (e) {} }
+
+let toastTimer;
+function toast(msg) {
+  const t = $("toast"); t.textContent = msg; t.hidden = false;
+  clearTimeout(toastTimer); toastTimer = setTimeout(() => { t.hidden = true; }, 6000);
+}
+
+function normalize(id, d) {
+  d = d && typeof d === "object" ? d : {};
+  const items = (Array.isArray(d.items) ? d.items : []).slice(0, 200).map(x => ({
+    id: String(x && x.id || ""), n: String(x && x.n || "").slice(0, 80),
+    q: Math.min(99, Math.max(1, Math.round(+(x && x.q) || 1))), p: Number.isFinite(+(x && x.p)) ? Math.round(+x.p) : 0,
+  })).filter(x => x.id);
+  return {
+    id, merchant: String(d.merchant || "Kvitto").slice(0, 80), date: isDate(d.date) ? d.date : "",
+    payer: IDS.includes(d.payer) ? d.payer : "c0",
+    rate: Number.isFinite(+d.rate) && +d.rate > 0 ? +d.rate : null, rateSrc: String(d.rateSrc || ""),
+    total: d.total != null && Number.isFinite(+d.total) ? Math.round(+d.total) : null,
+    items, claims: d.claims && typeof d.claims === "object" ? d.claims : {},
+    photo: typeof d.photo === "string" && /^[\w.~:@+-]{1,200}$/.test(d.photo) ? d.photo : null,
+    settled: !!d.settled, created: +d.created || 0,
+  };
+}
+
+function demoReceipt() {
+  return {
+    id: "demo", demo: true, merchant: "The Anchor", date: todayISO(), payer: "c0", rate: 13, rateSrc: "demo", total: 8381,
+    items: [
+      { id: "d1", n: "Fish & chips", q: 2, p: 3200 }, { id: "d2", n: "Sunday roast", q: 1, p: 1850 },
+      { id: "d3", n: "Pint of bitter", q: 3, p: 1650 }, { id: "d4", n: "Sticky toffee pudding", q: 1, p: 750 },
+    ],
+    claims: { d1: { c0: 1, c1: 1 }, d2: { c2: 1 }, d3: { c0: 1, c1: 1 } }, photo: null, settled: false, created: 0,
+  };
+}
+
+function allReceipts() {
+  const real = Object.values(store.receipts).filter(r => !r.demo);
+  const ready = store.mode === "setup" || store.confirmed;
+  if (!real.length && ready && !store.demoGone) { if (!store.receipts.demo) store.receipts.demo = demoReceipt(); }
+  else delete store.receipts.demo;
+  return Object.values(store.receipts).sort((a, b) => (b.date || "").localeCompare(a.date || "") || b.created - a.created);
+}
+
+/* ---------- saving ---------- */
+// Supabase answers {data, error}; turn an error into a rejection.
+const q = async query => { const { data, error } = await query; if (error) throw error; return data; };
+function persist(id) { return store.mode === "db" && id !== "demo"; }
+
+// One write at a time per receipt. If a write fails, reload so the screen shows what is really saved.
+let needReload = false;
+function write(id, fn) {
+  pending[id] = (pending[id] || 0) + 1;
+  const run = () => fn().catch(() => {
+    needReload = true;
+    toast("Ändringen kunde inte sparas. Kontrollera uppkopplingen och försök igen.");
+  }).finally(() => {
+    pending[id]--;
+    if (!pending[id] && needReload) { needReload = false; loadAll(); }
+  });
+  chains[id] = (chains[id] || Promise.resolve()).then(run);
+  return chains[id];
+}
+
+// Change a receipt on screen at once, then save only the changed fields. The database
+// merges the patch in one step, so two phones marking rows never overwrite each other.
+function mutate(id, change, patch) {
+  const r = store.receipts[id]; if (!r) return;
+  const copy = JSON.parse(JSON.stringify(r));
+  change(copy); store.receipts[id] = copy;
+  render(true);
+  if (persist(id)) write(id, () => q(sb.rpc("patch_receipt", { rid: id, patch })));
+}
+
+let loading = null;
+function loadAll() {
+  if (loading) return loading;
+  loading = (async () => {
+    try {
+      const rows = await q(sb.from("receipts").select("id,data"));
+      const seen = {};
+      for (const row of rows) { seen[row.id] = 1; if (!pending[row.id]) store.receipts[row.id] = normalize(row.id, row.data); }
+      for (const id in store.receipts) if (!seen[id] && !pending[id] && id !== "demo") delete store.receipts[id];
+      store.confirmed = true; store.slow = false; clearTimeout(store.timer);
+    } catch (e) { store.slow = true; }
+    loading = null; render();
+  })();
+  return loading;
+}
+
+// Live updates from the other phones.
+function subscribe() {
+  if (channel) return;
+  channel = sb.channel("receipts-live").on("postgres_changes", { event: "*", schema: "public", table: "receipts" }, p => {
+    if (p.eventType === "DELETE") { const id = p.old && p.old.id; if (id && !pending[id]) delete store.receipts[id]; }
+    else if (p.new && p.new.id && !pending[p.new.id]) store.receipts[p.new.id] = normalize(p.new.id, p.new.data);
+    render();
+  }).subscribe(status => { if (status === "SUBSCRIBED" && store.confirmed) loadAll(); });
+}
+document.addEventListener("visibilitychange", () => { if (!document.hidden && store.mode === "db") loadAll(); });
+
+async function enter() {
+  store.mode = "loading"; store.slow = false; render(true);
+  clearTimeout(store.timer);
+  store.timer = setTimeout(() => { if (!store.confirmed) { store.slow = true; render(); } }, 10000);
+  try {
+    const fam = await q(sb.from("family").select("user_id").limit(1));
+    if (!fam.length) { clearTimeout(store.timer); store.mode = "denied"; render(true); return; }
+  } catch (e) { /* offline or slow: carry on, loadAll reports it */ }
+  store.mode = "db";
+  await loadAll();
+  subscribe();
+}
+
+function leave() {
+  if (channel) { const c = channel; channel = null; setTimeout(() => sb.removeChannel(c), 0); }
+  clearTimeout(store.timer);
+  store.mode = "login"; store.receipts = {}; store.confirmed = false; store.slow = false;
+  state.view = "home"; state.rid = null; state.draft = null;
+  render(true);
+}
+function signOut() { sb.auth.signOut().catch(() => {}); leave(); }
+
+async function signIn(email, code) {
+  const btn = $("login-go"), err = $("login-err");
+  btn.disabled = true; err.hidden = true;
+  let error = null;
+  try { error = (await sb.auth.signInWithPassword({ email, password: code })).error; } catch (e) { error = e; }
+  if (error) {
+    btn.disabled = false;
+    err.textContent = /invalid|credentials/i.test(String(error.message)) ? "Fel e-post eller kod. Försök igen." : "Det gick inte att logga in just nu. Kontrollera uppkopplingen och försök igen.";
+    err.hidden = false;
+    return;
+  }
+  lsSet("notan.email", email);
+  enter();
+}
+
+async function initBackend() {
+  if (!CFG.supabaseUrl || !CFG.supabaseKey || !window.supabase) { store.mode = "setup"; render(true); return; }
+  sb = window.supabase.createClient(CFG.supabaseUrl, CFG.supabaseKey);
+  sb.auth.onAuthStateChange(ev => { if (ev === "SIGNED_OUT" && store.mode !== "login") setTimeout(leave, 0); });
+  let sess = null;
+  try { sess = (await sb.auth.getSession()).data.session; } catch (e) {}
+  if (sess) enter(); else { store.mode = "login"; render(true); }
+}
+
+/* ---------- exchange rate ---------- */
+const rateCache = {};
+const okRate = v => Number.isFinite(v) && v > 5 && v < 30;
+// Daily rates published as plain files; the second address is the same data on another host.
+async function fetchRate(tag) {
+  for (const u of [`https://cdn.jsdelivr.net/npm/@fawazahmed0/currency-api@${tag}/v1/currencies/gbp.min.json`,
+                   `https://${tag}.currency-api.pages.dev/v1/currencies/gbp.min.json`]) {
+    try {
+      const res = await fetch(u);
+      if (!res.ok) continue;
+      const j = await res.json();
+      const v = Number(j && j.gbp && j.gbp.sek);
+      if (okRate(v)) return v;
+    } catch (e) {}
+  }
+  return null;
+}
+async function lookupRate(date) {
+  if (!isDate(date)) return null;
+  if (rateCache[date]) return rateCache[date];
+  if (store.mode === "db") {
+    try {
+      const rows = await q(sb.from("rates").select("rate,src").eq("date", date));
+      if (rows[0] && okRate(+rows[0].rate)) return (rateCache[date] = { rate: +rows[0].rate, src: String(rows[0].src || "cdn") });
+    } catch (e) {}
+  }
+  let v = await fetchRate(date);
+  if (!v && date >= todayISO(-1) && date <= todayISO(1)) v = await fetchRate("latest");
+  if (!v) return null;
+  rateCache[date] = { rate: v, src: "cdn" };
+  if (store.mode === "db") sb.from("rates").upsert({ date, rate: v, src: "cdn" }).then(() => {}, () => {});
+  return rateCache[date];
+}
+const SRC = { cdn: "dagskurs", manual: "egen kurs", demo: "exempelkurs" };
+
+// Fill the rate field of the open draft once the rate arrives, unless the user typed one.
+async function fillRate(force) {
+  const d = state.draft; if (!d) return;
+  if (!force && d.rate) return;
+  rateNote = "Hämtar kurs…"; paintRateNote();
+  const got = await lookupRate(d.date);
+  if (state.draft !== d) return;
+  if (got) {
+    const el = $("ed-rate");
+    if (force || !d.rate) {
+      d.rate = fmtRate(got.rate).replace(/\s/g, ""); d.rateSrc = got.src; if (el) el.value = d.rate;
+      rateNote = `Hämtad ${SRC[got.src] || "kurs"} för ${fmtDate(d.date)}.`;
+    } else rateNote = "";
+  } else rateNote = "Hittade ingen kurs för datumet. Skriv in den själv.";
+  paintRateNote();
+}
+function paintRateNote() { const n = $("ed-rate-note"); if (n) n.textContent = rateNote; }
+
+/* ---------- scanning ---------- */
+let scanCtl = null;
+async function loadBitmap(file) {
+  if (window.createImageBitmap) { try { return await createImageBitmap(file, { imageOrientation: "from-image" }); } catch (e) {} }
+  return await new Promise((res, rej) => {
+    const u = URL.createObjectURL(file), im = new Image();
+    im.onload = () => { URL.revokeObjectURL(u); res(im); };
+    im.onerror = () => { URL.revokeObjectURL(u); rej({ code: "image_rejected" }); };
+    im.src = u;
+  });
+}
+function crop(src, sy, sh, maxSide, quality) {
+  const sw = src.width, k = Math.min(1, maxSide / Math.max(sw, sh));
+  const cv = document.createElement("canvas");
+  cv.width = Math.max(1, Math.round(sw * k)); cv.height = Math.max(1, Math.round(sh * k));
+  cv.getContext("2d").drawImage(src, 0, sy, sw, sh, 0, 0, cv.width, cv.height);
+  return new Promise((res, rej) => cv.toBlob(b => b ? res(b) : rej({ code: "image_rejected" }), "image/jpeg", quality));
+}
+
+const toBase64 = blob => new Promise((res, rej) => {
+  const fr = new FileReader();
+  fr.onload = () => res(String(fr.result).split(",")[1] || "");
+  fr.onerror = () => rej({ code: "image_rejected" });
+  fr.readAsDataURL(blob);
+});
+
+const SCAN_ERR = {
+  not_signed_in: "Inloggningen har gått ut. Ladda om sidan och skriv in koden igen.",
+  not_family: "Inloggningen saknar behörighet att skanna.",
+  daily_limit: "Dagens gräns för skanningar är nådd. Lägg till kvittot manuellt eller försök i morgon.",
+  api_key: "API-nyckeln saknas eller är ogiltig. Kontrollera hemligheten ANTHROPIC_API_KEY i Supabase.",
+  no_credit: "API-kontot saknar krediter. Fyll på i Claude Console och försök igen.",
+  model: "Modellen som skanningen använder finns inte. Kontrollera hemligheten ANTHROPIC_MODEL i Supabase.",
+  busy: "Tjänsten är upptagen just nu. Försök igen om en stund.",
+  no_function: "Skanningsfunktionen är inte upplagd i Supabase än. Lägg till kvittot manuellt.",
+  not_configured: "Skanningsfunktionen är inte färdiginställd i Supabase. Lägg till kvittot manuellt.",
+  image_rejected: "Bilden gick inte att läsa. Ta ett nytt foto och försök igen.",
+  no_rows: "Hittade inga rader på bilden. Ta ett rakt foto i bra ljus, eller lägg till kvittot manuellt.",
+};
+
+// The photo goes to the family's own scan function, which holds the API key. The page never sees the key.
+async function scan(file) {
+  if (store.mode !== "db") { toast("Skanning fungerar först när sidan är kopplad till databasen. Lägg till kvittot manuellt så länge."); return; }
+  scanCtl = new AbortController();
+  $("busy-text").textContent = "Läser kvittot…"; $("busy").hidden = false;
+  try {
+    const bmp = await loadBitmap(file);
+    const ratio = bmp.height / bmp.width;
+    const n = ratio > 3.2 ? 3 : ratio > 1.9 ? 2 : 1;
+    const images = [], ov = n > 1 ? bmp.height * 0.05 : 0;
+    for (let i = 0; i < n; i++) {
+      const y0 = Math.max(0, i * bmp.height / n - ov), y1 = Math.min(bmp.height, (i + 1) * bmp.height / n + ov);
+      images.push(await toBase64(await crop(bmp, y0, y1 - y0, 1600, 0.85)));
+    }
+    const sess = (await sb.auth.getSession()).data.session;
+    if (!sess) throw { code: "not_signed_in" };
+    const res = await fetch(CFG.supabaseUrl.replace(/\/$/, "") + "/functions/v1/scan", {
+      method: "POST", signal: scanCtl.signal,
+      headers: { "Content-Type": "application/json", Authorization: "Bearer " + sess.access_token, apikey: CFG.supabaseKey },
+      body: JSON.stringify({ images }),
+    });
+    const out = await res.json().catch(() => null);
+    if (!out || !out.ok) throw { code: (out && out.error) || (res.status === 404 ? "no_function" : res.status === 401 ? "not_signed_in" : "upstream") };
+    const data = out.receipt;
+    if (!data || typeof data !== "object" || data.error) throw { code: "no_rows" };
+    const items = (Array.isArray(data.items) ? data.items : []).slice(0, 150).map(x => ({
+      id: newId("i"), n: String(x && x.name != null ? x.name : "").slice(0, 80),
+      q: String(Math.min(99, Math.max(1, Math.round(+(x && x.qty) || 1)))), p: parseMoney(+(x && x.total)),
+    })).filter(x => x.n && x.p != null);
+    if (!items.length) throw { code: "no_rows" };
+    const sum = items.reduce((a, x) => a + x.p, 0);
+    let total = parseMoney(+data.total);
+    if (total == null || data.total == null) total = sum + (parseMoney(+data.service_charge) || 0) - Math.abs(parseMoney(+data.discount) || 0);
+    const draft = {
+      id: newId("r"), isNew: true, scanned: true, merchant: String(data.merchant || "").slice(0, 80),
+      date: isDate(data.date) && data.date <= todayISO(1) ? data.date : todayISO(), payer: state.couple || "c0",
+      total: moneyStr(total), rate: "", rateSrc: "", photo: null,
+      items: items.map(x => ({ id: x.id, n: x.n, q: x.q, p: moneyStr(x.p) })),
+    };
+    state.draft = draft; rateNote = "";
+    go("edit");
+    fillRate(false);
+    // Keep the photo with the receipt, in the family's private storage.
+    crop(bmp, 0, bmp.height, 1500, 0.72).then(async b => {
+      const path = draft.id + ".jpg";
+      await q(sb.storage.from(BUCKET).upload(path, b, { contentType: "image/jpeg", upsert: true }));
+      if (state.draft === draft) draft.photo = path;
+      else if (store.receipts[draft.id] && persist(draft.id)) mutate(draft.id, r => { r.photo = path; }, { photo: path });
+      else dropPhoto(path);
+    }).catch(() => {});
+  } catch (e) {
+    const code = e && (e.name === "AbortError" ? "cancelled" : e.code);
+    if (code !== "cancelled") toast(SCAN_ERR[code] || "Något gick fel när kvittot lästes. Försök igen.");
+  } finally { $("busy").hidden = true; scanCtl = null; }
+}
+function dropPhoto(path) { if (path && store.mode === "db") sb.storage.from(BUCKET).remove([path]).then(() => {}, () => {}); }
+$("busy-stop").addEventListener("click", () => { if (scanCtl) scanCtl.abort(); $("busy").hidden = true; });
+$("scan-file").addEventListener("change", e => { const f = e.target.files && e.target.files[0]; e.target.value = ""; if (f) scan(f); });
+
+/* ---------- actions ---------- */
+function go(view, rid) {
+  state.view = view; if (rid !== undefined) state.rid = rid;
+  if (view !== "edit") state.draft = null;
+  armed = null; render(true); window.scrollTo(0, 0);
+}
+function setCouple(id) { state.couple = id; lsSet("notan.couple", id); }
+
+function tapItem(r, it) {
+  const me = state.couple, ci = claimInfo(r, it), cur = ci.s[me];
+  const others = ci.S - cur;
+  const cap = ci.q > 1 && others < ci.q ? ci.q - others : 1;
+  const next = Number.isInteger(cur) && cur + 1 <= cap ? cur + 1 : 0;
+  mutate(r.id, x => { x.claims[it.id] = Object.assign({}, x.claims[it.id], { [me]: next }); }, { claims: { [it.id]: { [me]: next } } });
+}
+const isEven = ci => ci.s.c0 > 0 && Math.abs(ci.s.c0 - ci.s.c1) < EPS && Math.abs(ci.s.c1 - ci.s.c2) < EPS && ci.left === 0;
+function splitAll(r, it) {
+  const ci = claimInfo(r, it), v = isEven(ci) ? 0 : ci.q;
+  const cl = {}; for (const c of IDS) cl[c] = v;
+  mutate(r.id, x => { x.claims[it.id] = cl; }, { claims: { [it.id]: cl } });
+}
+function splitRest(r) {
+  const patch = {};
+  for (const it of r.items) {
+    const ci = claimInfo(r, it); if (!ci.left) continue;
+    const add = (ci.q - ci.S) / IDS.length, cl = {};
+    for (const c of IDS) cl[c] = ci.s[c] + add;
+    patch[it.id] = cl;
+  }
+  if (Object.keys(patch).length) mutate(r.id, x => { Object.assign(x.claims, patch); }, { claims: patch });
+}
+
+// A button that asks once more before it acts.
+function confirmBtn(key, label, sure, cls, act) {
+  return h("button", { class: "btn " + cls, type: "button", onclick: () => {
+    if (armed === key) { armed = null; act(); } else { armed = key; render(true); }
+  } }, armed === key ? sure : label);
+}
+
+function deleteReceipt(r) {
+  delete store.receipts[r.id];
+  if (r.demo) store.demoGone = true;
+  else if (persist(r.id)) {
+    dropPhoto(r.photo);
+    write(r.id, () => q(sb.from("receipts").delete().eq("id", r.id)));
+  }
+  go("home", null);
+}
+
+function cancelDraft() {
+  const d = state.draft;
+  if (d && d.isNew) { dropPhoto(d.photo); go("home", null); } else go("receipt", d && d.id);
+}
+function startManual() {
+  state.draft = {
+    id: newId("r"), isNew: true, merchant: "", date: todayISO(), payer: state.couple || "c0", total: "", rate: "", rateSrc: "", photo: null,
+    items: [0, 1, 2].map(() => ({ id: newId("i"), n: "", q: "1", p: "" })),
+  };
+  rateNote = ""; go("edit"); fillRate(false);
+}
+function startEdit(r) {
+  state.draft = {
+    id: r.id, isNew: false, merchant: r.merchant, date: r.date || todayISO(), payer: r.payer,
+    total: r.total != null ? moneyStr(r.total) : "", rate: r.rate ? fmtRate(r.rate).replace(/\s/g, "") : "", rateSrc: r.rateSrc, photo: r.photo,
+    items: r.items.map(x => ({ id: x.id, n: x.n, q: String(x.q), p: moneyStr(x.p) })),
+  };
+  rateNote = ""; go("edit");
+}
+
+function saveDraft() {
+  const d = state.draft;
+  const items = [];
+  for (const x of d.items) {
+    const n = x.n.trim(), p = parseMoney(x.p);
+    if (!n && x.p.trim() === "") continue;
+    if (p == null) { toast(`Priset på raden "${n || "utan namn"}" går inte att läsa. Skriv t.ex. 12,50.`); return; }
+    items.push({ id: x.id, n: (n || "Rad").slice(0, 80), q: Math.min(99, Math.max(1, Math.round(+x.q) || 1)), p });
+  }
+  if (!items.length) { toast("Lägg till minst en rad med namn och pris."); return; }
+  let total = null;
+  if (d.total.trim() !== "") { total = parseMoney(d.total); if (total == null) { toast("Summan går inte att läsa. Skriv t.ex. 84,50."); return; } }
+  let rate = null;
+  if (d.rate.trim() !== "") {
+    rate = parseFloat(d.rate.replace(/\s/g, "").replace(",", "."));
+    if (!(rate > 0)) { toast("Växelkursen går inte att läsa. Skriv t.ex. 13,42."); return; }
+  }
+  const body = {
+    merchant: d.merchant.trim().slice(0, 80) || "Kvitto", date: isDate(d.date) ? d.date : todayISO(), payer: IDS.includes(d.payer) ? d.payer : "c0",
+    total, rate, rateSrc: rate ? (d.rateSrc || "manual") : "", items,
+  };
+  const id = d.id;
+  if (d.isNew) {
+    const full = Object.assign({ claims: {}, photo: d.photo || null, settled: false, created: Date.now() }, body);
+    store.receipts[id] = normalize(id, full); store.demoGone = true;
+    if (persist(id)) write(id, () => q(sb.from("receipts").insert({ id, data: full })));
+  } else {
+    const r = store.receipts[id]; if (!r) { go("home", null); return; }
+    store.receipts[id] = Object.assign({}, r, body);
+    if (persist(id)) write(id, () => q(sb.rpc("patch_receipt", { rid: id, patch: body })));
+  }
+  go("receipt", id);
+}
+
+/* ---------- views ---------- */
+function penBar() {
+  return h("div", { class: "pens" }, h("h3", null, "Vem markerar?"),
+    h("div", null, COUPLES.map(c => h("button", {
+      class: "pen", type: "button", style: `--pc:var(--${c.id})`, "aria-pressed": String(state.couple === c.id),
+      onclick: () => { setCouple(c.id); render(true); },
+    }, c.name))));
+}
+
+function viewPick() {
+  return [
+    h("h2", null, "Vilka är ni?"),
+    h("p", { class: "note" }, "Välj ert par. Ni markerar era rader på kvittona med er egen penna, och kan byta par när som helst."),
+    h("div", { class: "pick" }, COUPLES.map(c => h("button", {
+      type: "button", style: `background:var(--${c.id})`, onclick: () => { setCouple(c.id); armed = null; render(true); window.scrollTo(0, 0); },
+    }, c.name, h("small", null, c.short)))),
+  ];
+}
+
+function viewHome() {
+  const list = allReceipts(), real = list.filter(r => !r.demo);
+  const out = [];
+  if (store.mode === "setup") out.push(h("p", { class: "warnbox" }, "Sidan är inte kopplad till databasen än, så inget sparas. Fyll i config.js enligt README."));
+  else if (store.slow) out.push(h("p", { class: "warnbox" }, "Sparade kvitton går inte att nå just nu. Det som visas kan vara inaktuellt."));
+
+  // Balance first: the answer people open the page for.
+  const nb = netBalance(real), tx = settle(nb.bal);
+  const bal = h("section", { class: "panel" }, h("h3", null, "Så gör ni upp"));
+  if (!real.filter(r => !r.settled).length) bal.append(h("p", { class: "note" }, real.length ? "Alla kvitton är reglerade." : "Lägg till ert första kvitto så räknas saldot ut här."));
+  else {
+    if (!tx.length) bal.append(h("p", null, nb.counted ? "Ingen är skyldig någon något just nu." : "Inget att räkna på ännu."));
+    for (const t of tx) bal.append(h("div", { class: "tx" },
+      h("span", null, h("strong", null, coupleOf(t.from).name), " swishar ", h("strong", null, coupleOf(t.to).name)), h("b", null, fmtSEK(t.sek))));
+    if (nb.counted) bal.append(h("p", { class: "nets" }, COUPLES.map(c => `${c.short} ${nb.bal[c.id] >= 0.5 ? "+" : ""}${fmtSEK(nb.bal[c.id])}`).join("  ·  ")));
+    if (nb.open) bal.append(h("p", { class: "warnbox" }, nb.open === 1 ? "1 kvitto har rader som ingen tagit. De räknas inte med förrän de är fördelade." : `${nb.open} kvitton har rader som ingen tagit. De räknas inte med förrän de är fördelade.`));
+    if (nb.noRate) bal.append(h("p", { class: "warnbox" }, nb.noRate === 1 ? "1 kvitto saknar växelkurs och räknas inte med." : `${nb.noRate} kvitton saknar växelkurs och räknas inte med.`));
+    if (tx.length) bal.append(confirmBtn("settle-all", "Markera allt som reglerat", "Tryck igen för att nollställa saldot", "quiet", () => {
+      for (const r of real) if (!r.settled) mutate(r.id, x => { x.settled = true; }, { settled: true });
+    }));
+  }
+  out.push(bal);
+
+  out.push(h("div", { class: "btnrow" },
+    h("button", { class: "btn primary", type: "button", onclick: () => $("scan-file").click() }, "Skanna kvitto"),
+    h("button", { class: "btn", type: "button", onclick: startManual }, "Lägg till manuellt")));
+
+  const sec = h("section", { class: "list" }, h("h3", null, "Kvitton"));
+  if (store.mode === "loading" || (store.mode === "db" && !store.confirmed && !list.length)) sec.append(h("p", { class: "note" }, "Hämtar kvitton…"));
+  for (const r of list) {
+    const s = splitReceipt(r);
+    const status = r.settled ? h("span", { class: "pill done" }, "Reglerat")
+      : s.openRows ? h("span", { class: "pill todo" }, s.openRows === 1 ? "1 rad kvar att fördela" : `${s.openRows} rader kvar att fördela`)
+      : h("span", { class: "pill" }, "Fördelat");
+    sec.append(h("button", { class: "card paperwrap", type: "button", onclick: () => go("receipt", r.id) },
+      h("div", { class: "paper" },
+        h("b", null, r.merchant), h("span", { class: "pr" }, fmtGBP(s.total)),
+        h("div", { class: "sub" },
+          r.demo ? h("span", { class: "pill done" }, "Exempel") : null,
+          h("span", null, fmtDate(r.date)),
+          h("span", { class: "pill" }, h("span", { class: "dot", style: `background:${penColor(r.payer)}` }), "Betalt av " + coupleOf(r.payer).short),
+          status, !r.rate && !r.settled ? h("span", { class: "pill todo" }, "Saknar kurs") : null))));
+  }
+  out.push(sec);
+  if (store.mode === "db") out.push(h("button", { class: "back", type: "button", onclick: signOut }, "Logga ut på den här telefonen"));
+  return out;
+}
+
+function viewLogin() {
+  const needEmail = !CFG.familyEmail;
+  return [
+    h("h2", null, "Familjens kod"),
+    h("p", { class: "note" }, "Sidan är bara för familjen. Skriv in koden en gång, så kommer telefonen ihåg er."),
+    h("form", { class: "form", onsubmit: e => { e.preventDefault(); signIn(String(needEmail ? $("login-email").value : CFG.familyEmail).trim(), $("login-code").value); } },
+      needEmail ? h("label", { class: "field" }, "E-post", h("input", { id: "login-email", type: "email", autocomplete: "username", required: true, value: lsGet("notan.email") || "" })) : null,
+      h("label", { class: "field" }, "Kod", h("input", { id: "login-code", type: "password", autocomplete: "current-password", required: true })),
+      h("p", { class: "warnbox", id: "login-err", hidden: true }),
+      h("button", { class: "btn primary", id: "login-go", type: "submit" }, "Öppna")),
+  ];
+}
+function viewDenied() {
+  return [
+    h("h2", null, "Inloggningen saknar behörighet"),
+    h("p", { class: "note" }, "Den här inloggningen finns inte på familjens lista. Den som satte upp sidan behöver lägga till den i Supabase (sista raden i schema.sql)."),
+    h("button", { class: "btn", type: "button", onclick: signOut }, "Logga ut"),
+  ];
+}
+
+const FRAC = [[1, ""], [1 / 2, " ½"], [1 / 3, " ⅓"], [2 / 3, " ⅔"], [1 / 4, " ¼"], [3 / 4, " ¾"]];
+function fracText(f) { for (const [v, t] of FRAC) if (Math.abs(f - v) < 0.004) return t; return " " + Math.round(f * 100) + " %"; }
+
+function itemRow(r, it) {
+  const ci = claimInfo(r, it);
+  let at = 0; const stops = [], who = [];
+  const units = ci.q > 1 && ci.S <= ci.q + EPS && IDS.every(c => Number.isInteger(ci.s[c]));
+  for (const c of COUPLES) {
+    const f = ci.fr[c.id]; if (f <= 0) continue;
+    stops.push(`var(--${c.id}) ${(at * 100).toFixed(2)}% ${((at + f) * 100).toFixed(2)}%`); at += f;
+    who.push(c.short + (units ? ` ${ci.s[c.id]} st` : fracText(f)));
+  }
+  if (at < 1) stops.push(`transparent ${(at * 100).toFixed(2)}% 100%`);
+  if (ci.left && ci.S > 0) who.push(units ? `${ci.q - ci.S} kvar` : "resten kvar");
+  const meta = [ci.q > 1 ? `${ci.q} st` : null, who.length ? who.join(" · ") : "ingen har tagit den"].filter(Boolean).join(" · ");
+  return h("div", { class: "row" },
+    h("button", { class: "item", type: "button", onclick: () => tapItem(r, it), "aria-label": `${it.n}, ${fmtGBP(it.p)}. ${meta}. Tryck för att markera som ${coupleOf(state.couple).name}.` },
+      h("span", { class: "hl", style: at > 0 ? `background:linear-gradient(90deg,${stops.join(",")})` : "" }),
+      h("span", { class: "nm" }, it.n), h("span", { class: "pr" }, fmtGBP(it.p)), h("span", { class: "meta" }, meta)),
+    h("button", { class: "all", type: "button", "aria-pressed": String(isEven(ci)), "aria-label": `Dela ${it.n} lika på alla tre par`, onclick: () => splitAll(r, it) }, "÷3"));
+}
+
+function viewReceipt() {
+  const r = store.receipts[state.rid];
+  if (!r) return [h("button", { class: "back", type: "button", onclick: () => go("home", null) }, "‹ Alla kvitton"), h("p", { class: "note" }, "Kvittot finns inte längre.")];
+  const s = splitReceipt(r), payer = coupleOf(r.payer);
+  const out = [h("button", { class: "back", type: "button", onclick: () => go("home", null) }, "‹ Alla kvitton")];
+  if (r.demo) out.push(h("p", { class: "note" }, "Exempelkvitto att prova på. Det sparas inte och försvinner när ni lägger till ert första kvitto."));
+  out.push(penBar());
+
+  const rows = r.items.map(it => itemRow(r, it));
+  const sum = h("table", { class: "sum" }, h("tbody", null,
+    s.adj ? h("tr", null, h("td", null, "Rader"), h("td", null, fmtGBP(s.itemsSum))) : null,
+    s.adj ? h("tr", null, h("td", null, s.adj > 0 ? "Serviceavgift m.m." : "Rabatt"), h("td", null, fmtGBP(s.adj))) : null,
+    h("tr", { class: "tot" }, h("td", null, "SUMMA"), h("td", null, fmtGBP(s.total)))));
+  out.push(h("div", { class: "paperwrap" }, h("article", { class: "paper" },
+    h("header", null, h("b", null, r.merchant), h("span", null, fmtDate(r.date))),
+    rows, sum,
+    h("footer", null,
+      r.rate ? `1 £ = ${fmtRate(r.rate)} kr (${SRC[r.rateSrc] || "kurs"} ${r.date})` : "Växelkurs saknas. Lägg till den under Ändra kvitto.",
+      s.adj ? h("div", null, (s.adj > 0 ? "Serviceavgiften" : "Rabatten") + " fördelas i proportion till vad var och en tagit.") : null))));
+
+  if (s.openRows) out.push(h("button", { class: "btn", type: "button", onclick: () => splitRest(r) }, "Dela resten lika på alla tre"));
+
+  const owes = h("section", { class: "panel" },
+    h("label", { class: "field" }, "Betalt av",
+      h("select", { id: "rc-payer", onchange: e => { const v = e.target.value; e.target.blur(); mutate(r.id, x => { x.payer = v; }, { payer: v }); } },
+        COUPLES.map(c => h("option", { value: c.id, selected: c.id === r.payer }, c.name)))),
+    h("h3", null, "Skyldiga " + payer.name));
+  const grid = h("div", { class: "owe" });
+  for (const c of COUPLES) {
+    const mine = c.id === r.payer, p = Math.round(s.share[c.id]);
+    grid.append(h("span", { class: "dot", style: `background:var(--${c.id})` }),
+      h("span", { class: "lbl" }, c.name, mine ? h("small", null, "betalade, egen del") : null),
+      h("span", { class: "amt" }, h("b", null, mine || !r.rate ? fmtGBP(p) : fmtSEK(s.share[c.id] / 100 * r.rate)), !mine && r.rate ? h("small", null, fmtGBP(p)) : null));
+  }
+  owes.append(grid);
+  if (Math.round(s.unclaimed) > 0) owes.append(h("p", { class: "warnbox" }, `${fmtGBP(Math.round(s.unclaimed))} är inte fördelat än.`));
+  out.push(owes);
+
+  if (r.photo && store.mode === "db") out.push(h("details", { class: "photo", ontoggle: async e => {
+    const box = e.currentTarget, img = box.querySelector("img");
+    if (!box.open || img.getAttribute("src")) return;
+    try {
+      const d = await q(sb.storage.from(BUCKET).createSignedUrl(r.photo, 3600));
+      if (d && /^https:\/\//.test(d.signedUrl)) img.src = d.signedUrl;
+    } catch (err) { toast("Kvittobilden gick inte att hämta just nu."); }
+  } }, h("summary", null, "Visa kvittobilden"), h("img", { alt: "Foto av kvittot" })));
+
+  out.push(h("div", { class: "btnrow" },
+    r.demo ? null : h("button", { class: "btn", type: "button", onclick: () => startEdit(r) }, "Ändra kvitto"),
+    r.demo ? null : h("button", { class: "btn", type: "button", onclick: () => mutate(r.id, x => { x.settled = !r.settled; }, { settled: !r.settled }) }, r.settled ? "Ångra reglerat" : "Markera som reglerat"),
+    confirmBtn("del", "Ta bort kvitto", "Tryck igen för att ta bort", "quiet danger", () => deleteReceipt(r))));
+  return out;
+}
+
+function viewEdit() {
+  const d = state.draft;
+  if (!d) return viewHome();
+  const bind = (key, obj) => e => { (obj || d)[key] = e.target.value; if (key === "p") paintRowsSum(); if (key === "rate") d.rateSrc = "manual"; };
+  const rowEl = x => h("div", { class: "erow" },
+    h("input", { id: "ed-n-" + x.id, value: x.n, placeholder: "Vara", "aria-label": "Vara", maxLength: 80, oninput: bind("n", x) }),
+    h("input", { id: "ed-q-" + x.id, value: x.q, inputMode: "numeric", "aria-label": "Antal", oninput: bind("q", x) }),
+    h("input", { id: "ed-p-" + x.id, value: x.p, inputMode: "decimal", placeholder: "0,00", "aria-label": "Pris i pund", oninput: bind("p", x) }),
+    h("button", { type: "button", "aria-label": "Ta bort raden", onclick: () => { d.items = d.items.filter(y => y !== x); render(true); } }, "×"));
+  return [
+    h("button", { class: "back", type: "button", onclick: cancelDraft }, "‹ Avbryt"),
+    h("h2", null, d.scanned ? "Stämmer raderna?" : d.isNew ? "Nytt kvitto" : "Ändra kvitto"),
+    d.scanned ? h("p", { class: "note" }, "Jämför med papperskvittot och rätta det som blev fel innan ni sparar.") : null,
+    h("form", { class: "form", onsubmit: e => { e.preventDefault(); saveDraft(); } },
+      h("label", { class: "field" }, "Ställe", h("input", { id: "ed-merchant", value: d.merchant, maxLength: 80, placeholder: "T.ex. The Anchor", oninput: bind("merchant") })),
+      h("div", { class: "two" },
+        h("label", { class: "field" }, "Datum", h("input", { id: "ed-date", type: "date", value: d.date, oninput: bind("date"), onchange: () => { if (d.rateSrc !== "manual") fillRate(true); } })),
+        h("label", { class: "field" }, "Betalt av", h("select", { id: "ed-payer", onchange: bind("payer") }, COUPLES.map(c => h("option", { value: c.id, selected: c.id === d.payer }, c.name))))),
+      h("div", { class: "erows" },
+        h("div", { class: "erow ehead" }, h("span", null, "Vara"), h("span", null, "Antal"), h("span", null, "Pris £"), h("span")),
+        d.items.map(rowEl),
+        h("button", { class: "btn quiet", type: "button", onclick: () => { d.items.push({ id: newId("i"), n: "", q: "1", p: "" }); render(true); } }, "+ Lägg till rad")),
+      h("label", { class: "field" }, "Summa på kvittot (£)",
+        h("input", { id: "ed-total", value: d.total, inputMode: "decimal", placeholder: "Lämna tomt om raderna är allt", oninput: bind("total") }),
+        h("small", { id: "ed-rows-sum" }), h("small", null, "Skillnaden mot raderna, t.ex. serviceavgift eller rabatt, fördelas i proportion till vad var och en tagit.")),
+      h("label", { class: "field" }, "Växelkurs (kr per £)",
+        h("input", { id: "ed-rate", value: d.rate, inputMode: "decimal", placeholder: "T.ex. 13,42", oninput: bind("rate") }),
+        h("small", { id: "ed-rate-note" }, rateNote)),
+      h("button", { class: "btn quiet", type: "button", onclick: () => fillRate(true) }, "Hämta dagskurs för datumet"),
+      h("div", { class: "btnrow" }, h("button", { class: "btn primary", type: "submit" }, "Spara kvitto"))),
+  ];
+}
+function paintRowsSum() {
+  const el = $("ed-rows-sum"), d = state.draft; if (!el || !d) return;
+  el.textContent = "Raderna summerar till " + fmtGBP(d.items.reduce((a, x) => a + (parseMoney(x.p) || 0), 0)) + ".";
+}
+
+function render(force) {
+  if (!force) {
+    const a = document.activeElement;
+    if (state.view === "edit" || (a && app.contains(a) && /^(INPUT|SELECT|TEXTAREA)$/.test(a.tagName))) { dirty = true; return; }
+  }
+  dirty = false;
+  const view = store.mode === "boot" ? "boot" : store.mode === "login" ? "login" : store.mode === "denied" ? "denied" : !state.couple ? "pick" : state.view;
+  const who = $("who");
+  who.hidden = !state.couple || ["pick", "login", "denied", "boot"].includes(view);
+  if (state.couple) who.replaceChildren(h("span", { class: "dot", style: `background:${penColor(state.couple)}` }), coupleOf(state.couple).name, h("span", { class: "swap" }, "Byt"));
+  const kids = view === "boot" ? [h("p", { class: "note" }, "Öppnar…")] : view === "login" ? viewLogin() : view === "denied" ? viewDenied() : view === "pick" ? viewPick()
+    : view === "receipt" ? viewReceipt() : view === "edit" ? viewEdit() : viewHome();
+  app.replaceChildren(...kids.flat().filter(Boolean));
+  if (view === "edit") paintRowsSum();
+}
+app.addEventListener("focusout", () => { if (dirty && state.view !== "edit") setTimeout(() => render(), 0); });
+$("who").addEventListener("click", () => { state.couple = null; armed = null; render(true); });
+
+const saved = lsGet("notan.couple");
+state.couple = IDS.includes(saved) ? saved : null;
+render(true);
+initBackend();
+</script>
+</body>
+</html>
