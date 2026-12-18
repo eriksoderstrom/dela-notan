@@ -101,11 +101,10 @@ p{margin:0}
 
 /* Panels */
 .panel{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:14px;display:flex;flex-direction:column;gap:10px}
-.owe{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:4px 10px;align-items:center}
-.owe .amt{text-align:right;font-family:var(--mono);font-variant-numeric:tabular-nums}
-.owe .amt b{display:block;font-size:18px;font-weight:500}
-.owe .amt small{color:var(--muted);font-size:12px}
-.owe .lbl small{display:block;color:var(--muted);font-size:13px}
+.cd .amt{text-align:right;font-family:var(--mono);font-variant-numeric:tabular-nums}
+.cd .amt b{display:block;font-size:18px;font-weight:500}
+.cd .amt small{color:var(--muted);font-size:12px}
+.cd .lbl small{display:block;color:var(--muted);font-size:13px}
 .tx{display:flex;align-items:baseline;justify-content:space-between;gap:12px;padding:8px 0;border-top:1px solid var(--line)}
 .tx:first-of-type{border-top:0}
 .tx b{font-family:var(--mono);font-weight:500;font-size:20px;white-space:nowrap;font-variant-numeric:tabular-nums}
@@ -134,7 +133,19 @@ p{margin:0}
 .erow button{min-height:44px;border:0;background:none;font-size:20px;color:var(--muted)}
 .ehead{font-size:12px;color:var(--muted);font-weight:600}
 .photo img{max-width:100%;border-radius:8px;display:block;margin-top:10px}
-details summary{font-weight:600;color:var(--accent);min-height:40px;display:flex;align-items:center;cursor:pointer}
+.photo summary{font-weight:600;color:var(--accent);min-height:40px;display:flex;align-items:center;cursor:pointer}
+.owes{display:flex;flex-direction:column}
+.cd{border-top:1px solid var(--line)}
+.cd:first-child{border-top:0}
+.cd>summary{display:grid;grid-template-columns:auto minmax(0,1fr) auto auto;gap:4px 10px;align-items:center;min-height:52px;padding:6px 0;cursor:pointer;list-style:none}
+.cd>summary::-webkit-details-marker{display:none}
+.cd .chev{color:var(--muted);font-size:14px;transition:transform .15s}
+.cd[open] .chev{transform:rotate(180deg)}
+.mine{list-style:none;margin:0;padding:2px 24px 12px 24px;display:flex;flex-direction:column;gap:5px;font-family:var(--mono);font-size:13px}
+.mine li{display:flex;justify-content:space-between;gap:12px}
+.mine li span:last-child{white-space:nowrap;font-variant-numeric:tabular-nums}
+.mine small{color:var(--muted)}
+.mine .extra{color:var(--muted)}
 
 /* Busy overlay and toast */
 .busy{position:fixed;inset:0;z-index:20;background:rgb(0 0 0/.55);display:flex;align-items:center;justify-content:center;padding:24px}
@@ -285,6 +296,7 @@ const BUCKET = "kvitton";
 let sb = null, channel = null;
 const pending = {}, chains = {};
 let dirty = false, armed = null, rateNote = "";
+let openWho = {};   // which couples are expanded under the totals
 
 function lsGet(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }
 function lsSet(k, v) { try { localStorage.setItem(k, v); } catch (e) {} }
@@ -588,6 +600,7 @@ $("scan-file").addEventListener("change", e => { const f = e.target.files && e.t
 
 /* ---------- actions ---------- */
 function go(view, rid) {
+  if (rid !== undefined && rid !== state.rid) openWho = {};
   state.view = view; if (rid !== undefined) state.rid = rid;
   if (view !== "edit") state.draft = null;
   armed = null; render(true); window.scrollTo(0, 0);
@@ -825,12 +838,28 @@ function viewReceipt() {
       h("select", { id: "rc-payer", onchange: e => { const v = e.target.value; e.target.blur(); mutate(r.id, x => { x.payer = v; }, { payer: v }); } },
         COUPLES.map(c => h("option", { value: c.id, selected: c.id === r.payer }, c.name)))),
     h("h3", null, "Skyldiga " + payer.name));
-  const grid = h("div", { class: "owe" });
+  // One line per couple; tap it to see which rows make up the amount.
+  const grid = h("div", { class: "owes" });
   for (const c of COUPLES) {
     const mine = c.id === r.payer, p = Math.round(s.share[c.id]);
-    grid.append(h("span", { class: "dot", style: `background:var(--${c.id})` }),
-      h("span", { class: "lbl" }, c.name, mine ? h("small", null, "betalade, egen del") : null),
-      h("span", { class: "amt" }, h("b", null, mine || !r.rate ? fmtGBP(p) : fmtSEK(s.share[c.id] / 100 * r.rate)), !mine && r.rate ? h("small", null, fmtGBP(p)) : null));
+    const lines = []; let shown = 0;
+    for (const it of r.items) {
+      const ci = claimInfo(r, it), f = ci.fr[c.id];
+      if (f <= 0) continue;
+      const units = ci.q > 1 && ci.S <= ci.q + EPS && IDS.every(x => Number.isInteger(ci.s[x]));
+      const part = Math.round(it.p * f); shown += part;
+      lines.push(h("li", null, h("span", null, it.n, h("small", null, units ? ` ${ci.s[c.id]} av ${ci.q} st` : fracText(f))), h("span", null, fmtGBP(part))));
+    }
+    // What is left after the rows is this couple's part of the service charge or discount.
+    if (lines.length && p !== shown) lines.push(h("li", { class: "extra" }, h("span", null, s.adj > 0 ? "Serviceavgift m.m." : s.adj < 0 ? "Rabatt" : "Avrundning"), h("span", null, fmtGBP(p - shown))));
+    if (!lines.length) lines.push(h("li", { class: "extra" }, h("span", null, "Inga rader markerade än.")));
+    grid.append(h("details", { class: "cd", open: !!openWho[c.id], ontoggle: e => { openWho[c.id] = e.currentTarget.open; } },
+      h("summary", { "aria-label": `${c.name}, visa rader` },
+        h("span", { class: "dot", style: `background:var(--${c.id})` }),
+        h("span", { class: "lbl" }, c.name, mine ? h("small", null, "betalade, egen del") : null),
+        h("span", { class: "amt" }, h("b", null, mine || !r.rate ? fmtGBP(p) : fmtSEK(s.share[c.id] / 100 * r.rate)), !mine && r.rate ? h("small", null, fmtGBP(p)) : null),
+        h("span", { class: "chev", "aria-hidden": "true" }, "▾")),
+      h("ul", { class: "mine" }, lines)));
   }
   owes.append(grid);
   if (Math.round(s.unclaimed) > 0) owes.append(h("p", { class: "warnbox" }, `${fmtGBP(Math.round(s.unclaimed))} är inte fördelat än.`));
